@@ -1,7 +1,7 @@
 services:
   rabbitmq:
     image: rabbitmq:3-management
-    container_name: rabbitmq
+    container_name: climalert-rabbitmq
     ports:
       - "${RABBITMQ_AMQP_PORT:-5672}:5672"     # puerto AMQP (por acá se conectan los servicios)
       - "${RABBITMQ_MGMT_PORT:-15672}:15672"   # panel de administración web (http://localhost:15672)
@@ -16,19 +16,30 @@ services:
       timeout: 10s
       retries: 5
     networks:
-      - broker-net
+      - climalert-net
 
-  # ---- Servicios de ejemplo (productor / consumidor) ----
-  # Descomentá para levantar los servicios dentro de Docker.
-  # Para desarrollo es más cómodo correrlos desde el IDE (apuntan a localhost por default).
+  # Servidor SMTP de prueba: recibe los mails de alerta y los muestra en una UI web.
+  # No manda nada a internet, es ideal para el TP. UI en http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"   # SMTP (a este puerto le pega el service-notificacion)
+      - "${MAILPIT_UI_PORT:-8025}:8025"     # UI web para ver los correos recibidos
+    networks:
+      - climalert-net
 
-  service-emisor:
+  # ---- Servicios de Climalert ----
+  # Para desarrollar es más cómodo correrlos desde el IDE (apuntan a localhost por default).
+  # Descomentá para levantarlos dentro de Docker.
+
+  service-analisis:
     build:
       context: .
-      dockerfile: service-emisor/Dockerfile
+      dockerfile: service-analisis/Dockerfile
       args:
-        SERVICE_NAME: service-emisor
-    container_name: service-emisor
+        SERVICE_NAME: service-analisis
+    container_name: service-analisis
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -36,18 +47,19 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASS:-guest}
+      API_KEY: ${API_KEY:-}
     ports:
       - "8080:8080"
     networks:
-      - broker-net
+      - climalert-net
 
-  service-receptor:
+  service-notificacion:
     build:
       context: .
-      dockerfile: service-receptor/Dockerfile
+      dockerfile: service-notificacion/Dockerfile
       args:
-        SERVICE_NAME: service-receptor
-    container_name: service-receptor
+        SERVICE_NAME: service-notificacion
+    container_name: service-notificacion
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -55,14 +67,16 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASS:-guest}
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
     ports:
       - "8081:8081"
     networks:
-      - broker-net
+      - climalert-net
 
 volumes:
   rabbitmq_data:
 
 networks:
-  broker-net:
+  climalert-net:
     driver: bridge

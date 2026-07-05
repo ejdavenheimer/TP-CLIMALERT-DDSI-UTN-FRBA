@@ -12,20 +12,19 @@
     </parent>
 
     <groupId>ar.edu.utn.frba.ddsi</groupId>
-    <artifactId>broker-template</artifactId>
+    <artifactId>climalert</artifactId>
     <version>1.0.0</version>
     <packaging>pom</packaging>
-    <name>broker-template</name>
-    <description>Template multi-servicio con RabbitMQ ya configurado (emisor/receptor)</description>
+    <name>climalert</name>
+    <description>Sistema de monitoreo climático y envío automático de alertas (arquitectura Broker con RabbitMQ)</description>
 
     <properties>
         <java.version>21</java.version>
     </properties>
 
-    <!-- Agregá acá cada servicio nuevo que crees -->
     <modules>
-        <module>service-emisor</module>
-        <module>service-receptor</module>
+        <module>service-analisis</module>
+        <module>service-notificacion</module>
     </modules>
 
 </project>

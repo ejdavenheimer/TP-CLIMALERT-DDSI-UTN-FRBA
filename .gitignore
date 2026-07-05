@@ -31,6 +31,7 @@ build/
 
 ### Variables de entorno (secretos - NO subir) ###
 .env
+secret.properties
 
 ### Mac ###
 .DS_Store

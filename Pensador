@@ -1,0 +1,48 @@
+Conectarse al proveedor
+Procesar datos recibidos
+Notificar condiciones climáticas peligrosas/inusuales
+
+Alerta temperatura > 35° && humedad > 60%
+
+Interfaz alerta (así se informan estos casos y otros futuros)
+Clase CondicionesClimaticas: temperatura, humedad
+Clase RegistroHistorico: CondicionesClimaticas, Fecha
+Clase Destinatario: correo -> al final los dejé como lista en el properties
+
+---------
+Arquitectura Broker con RabbitMQ. Dos servicios que no se conocen, solo comparten la cola.
+- service-analisis -> detecta y publica la alerta
+- service-notificacion -> consume y manda los mails
+Viaja un AlertaEvento por la cola (con el detalle del clima).
+
+Módulo de Análisis (service-analisis)
+- NO es Controller para traer el clima, es un Connector. Controller es para lo que ENTRA (http),
+  acá yo CONSUMO, no expongo.
+- WeatherApiConnector pega a WeatherAPI /current.json y mapea el DTO (WeatherResponse) a dominio
+  adentro suyo. El DTO no sale del connector.
+- Guardo en RegistroHistorico. Repo in-memory pero con interfaz, si un día va a base cambio solo el impl.
+- CriterioDeAlerta: la regla NO va adentro de CondicionesClimaticas, va aparte y RECIBE el objeto
+  (patrón Specification). Así si mañana suman viento/presión no exploto en 100 parámetros.
+- El service solo orquesta: trae -> le pregunta al criterio -> publica. La regla la decide el dominio.
+
+Módulo Notificaciones (service-notificacion)
+- El Listener consume la alerta (esto reemplaza al Controller/@PostMapping, acá "entra" el laburo).
+- GestorDeNotificaciones: cola de pendientes propia + reintentos. OJO es distinta de la de rabbit:
+    rabbit -> que no se caiga el otro servicio
+    gestor -> que no se caiga el mail (SMTP), reintenta hasta 3
+- 1 alerta = 1 Notificacion por destinatario (cada una reintenta sola)
+- CreadorDeMensaje arma el cuerpo con una plantilla
+- MedioDeContacto (interfaz) + Correo. CorreoConnector manda por SMTP (JavaMailSender)
+- Para probar sin mandar mails de verdad -> Mailpit
+
+---------
+Crono en analisis para traer los datos (cada 5 min) y otro para analizar (cada 1 min)
+El crono es el reloj, rabbit no dispara solo.
+Crono en notificacion para reintentar los pendientes que fallaron
+
+---------
+Convenciones
+- services: interfaces afuera, impl adentro (carpeta impl)
+- models: carpetas por idea
+- connectors: todo lo que habla con afuera (REST / SMTP)
+- API key: en secret.properties (ignorado por git)
